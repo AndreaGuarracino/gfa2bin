@@ -32,6 +32,7 @@ pub struct MatrixWrapper {
     pub sample_names: Vec<String>, // Sample names (same order as in the matrix)
     pub fam_entries: Vec<String>,  // Fam entries
     pub sample_index_u16: Vec<[usize; 2]>, // Sample index [11, 12] =
+    pub sample_thresholds: Vec<f32>, // Per-sample normalization thresholds
 }
 
 impl MatrixWrapper {
@@ -54,6 +55,7 @@ impl MatrixWrapper {
             sample_names: Vec::new(),
             fam_entries: Vec::new(),
             sample_index_u16: Vec::new(),
+            sample_thresholds: Vec::new(),
         }
     }
 
@@ -329,6 +331,7 @@ impl MatrixWrapper {
     ///
     /// Based on real values (no presence/absence) and a threshold
     /// Default genotype is A and T
+    /// Uses per-sample thresholds stored in sample_thresholds for normalization
     pub fn write_bimbam<T>(
         &self,
         number: usize,
@@ -347,8 +350,23 @@ impl MatrixWrapper {
         let mut f = BufWriter::new(file);
 
         if self.bim_entries.is_empty() {
-            for ((i, x1), thresh) in self.geno_names.iter().enumerate().zip(val.iter()) {
-                let p = normalize_vector(&vv[i], *thresh as f64);
+            for (i, x1) in self.geno_names.iter().enumerate() {
+                // Normalize each sample by its own threshold
+                let mut p = Vec::new();
+                for (j, value) in vv[i].iter().enumerate() {
+                    let value_f64: f64 = (*value).into();
+                    let thresh = if !self.sample_thresholds.is_empty() && j < self.sample_thresholds.len() {
+                        self.sample_thresholds[j] as f64
+                    } else {
+                        // Fallback to old behavior if thresholds not available
+                        val[i] as f64
+                    };
+                    let ratio = (value_f64 / thresh).min(1.0);
+                    let normalized = if ratio >= 1.0 { 2.0 } else { ratio * 2.0 };
+                    p.push(normalized);
+                }
+
+                // Handle diploid/haploid
                 let mut p2 = Vec::new();
                 for x in self.sample_index_u16.iter() {
                     if x[0] == x[1] {

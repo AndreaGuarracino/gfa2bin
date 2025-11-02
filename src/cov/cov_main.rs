@@ -251,6 +251,9 @@ pub fn cov_main(matches: &ArgMatches) -> Result<(), Box<dyn std::error::Error>> 
     // Set feature style
     let feature_enum = Feature::Alignment;
 
+    // Per-sample thresholds are now stored in mw.sample_thresholds
+    // This thresh vector is kept for backward compatibility but is no longer used
+    // for BIMBAM normalization (we use per-sample thresholds instead)
     let thresh = mw
         .matrix_f32
         .iter()

@@ -161,12 +161,17 @@ pub fn matrick_pack_wrapper(
             thresh = PackCompact::get_threshold(pc, keep_zeros, fraction, 0.0, method);
         }
 
+        // Store per-sample threshold for later use in normalization
+        mw.sample_thresholds.push(thresh);
+
         if bimbam {
             f32_to_f32(mw, pc, thresh, index);
         } else {
             f32_to_bin(mw, pc, thresh, index);
         }
     } else {
+        // For binary coverage, use 1.0 as threshold (no normalization needed)
+        mw.sample_thresholds.push(1.0);
         bin2bin(mw, pc, index);
     }
 }
